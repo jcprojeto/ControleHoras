@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#1f2a37">
+<title>Controle de Horas - Máquinas</title>
+<meta name="claude:search" content="Aplicativo de celular para apontamento de horas de máquinas e operadores. Cadastra operadores e máquinas, registra início e fim de turno com horímetro e foto, e gera relatório diário com totais, fotos e exportação.">
+<style>
+:root{--bg:#f3f4f6;--card:#fff;--tx:#111827;--mu:#6b7280;--pri:#e8a317;--dk:#1f2a37;--ok:#15803d;--bad:#b91c1c;--bd:#e5e7eb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Roboto,Segoe UI,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:76px}
+header{background:var(--dk);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;margin:0;flex:1}
+header .dot{width:12px;height:12px;border-radius:3px;background:var(--pri)}
+main{padding:12px;max-width:760px;margin:0 auto}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+h2{font-size:16px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:11px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:var(--tx)}
+textarea{min-height:60px;resize:vertical}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+button{font-size:15px;font-weight:600;border:0;border-radius:8px;padding:12px 14px;cursor:pointer;background:var(--dk);color:#fff}
+button.pri{background:var(--pri);color:#1f2a37}
+button.ok{background:var(--ok)}button.bad{background:var(--bad)}
+button.ghost{background:#fff;color:var(--dk);border:1px solid var(--bd)}
+button.sm{padding:7px 10px;font-size:13px}
+.full{width:100%;margin-top:14px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--bd);display:flex;z-index:5}
+nav button{flex:1;background:none;color:var(--mu);border-radius:0;padding:8px 2px 10px;font-size:11px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button span{font-size:20px}
+nav button.on{color:var(--dk);box-shadow:inset 0 3px 0 var(--pri)}
+.list .it{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.list .it:last-child{border-bottom:0}
+.it .grow{flex:1;min-width:0}
+.it b{display:block}.it small{color:var(--mu)}
+.empty{color:var(--mu);text-align:center;padding:18px 0;font-size:14px}
+.photo{border:2px dashed var(--bd);border-radius:10px;padding:10px;text-align:center;color:var(--mu);font-size:14px;cursor:pointer;background:#fafafa}
+.photo img{max-width:100%;max-height:220px;border-radius:6px;display:block;margin:0 auto}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 8px;border-radius:99px}
+.b-open{background:#fef3c7;color:#92400e}.b-done{background:#dcfce7;color:#166534}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--bg);border-radius:10px;padding:10px;text-align:center}
+.kpi b{display:block;font-size:22px}.kpi small{color:var(--mu);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--bd);vertical-align:top}
+th{color:var(--mu);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+.thumbs{display:flex;gap:6px;margin-top:6px}
+.thumbs img{width:90px;height:70px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid var(--bd)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.hide{display:none!important}
+#viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:20;display:flex;align-items:center;justify-content:center;padding:10px}
+#viewer img{max-width:100%;max-height:100%}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;z-index:30;opacity:0;transition:.25s;pointer-events:none}
+#toast.show{opacity:1}
+.warn{color:var(--bad);font-size:13px;margin-top:6px}
+.print-head{display:none}
+@media print{
+ body{background:#fff;padding:0}header,nav,.noprint,#toast{display:none!important}
+ .card{box-shadow:none;border:1px solid #ddd;break-inside:avoid}
+ .print-head{display:block}
+ .page:not(#pg-rel){display:none!important}
+ #pg-rel{display:block!important}
+}
+</style>
+</head>
+<body>
+<header><div class="dot"></div><h1>Controle de Horas</h1><small id="hdrDate"></small></header>
+<main>
+
+<!-- APONTAMENTOS -->
+<section class="page" id="pg-ap">
+ <div class="card">
+  <h2>Novo apontamento (início do turno)</h2>
+  <div class="row">
+   <div><label>Data</label><input type="date" id="apData"></div>
+   <div><label>Hora início</label><input type="time" id="apHi"></div>
+  </div>
+  <label>Operador</label><select id="apOp"></select>
+  <label>Máquina</label><select id="apMq"></select>
+  <label>Obra / local / atividade</label><input id="apObra" placeholder="Ex.: Fazenda Boa Vista - terraplanagem">
+  <label>Horímetro inicial</label><input type="number" inputmode="decimal" step="0.1" id="apHmi" placeholder="Ex.: 1520.5">
+  <label>Foto do horímetro inicial</label>
+  <div class="photo" data-target="apFotoI">📷 Toque para tirar a foto (o app lê o horímetro sozinho)</div>
+  <button class="pri full" onclick="iniciar()">▶ Iniciar turno</button>
+ </div>
+
+ <div class="card">
+  <h2>Turnos em andamento</h2>
+  <div class="list" id="abertos"></div>
+ </div>
+
+ <div class="card">
+  <h2>Apontamentos de hoje</h2>
+  <div class="list" id="hoje"></div>
+ </div>
+</section>
+
+<!-- ENCERRAR (tela) -->
+<section class="page hide" id="pg-fim">
+ <div class="card">
+  <h2 id="fimTitulo">Encerrar turno</h2>
+  <div id="fimInfo" style="font-size:14px;color:var(--mu)"></div>
+  <div class="row">
+   <div><label>Hora fim</label><input type="time" id="fimHf"></div>
+   <div><label>Horímetro final</label><input type="number" inputmode="decimal" step="0.1" id="fimHmf"></div>
+  </div>
+  <label>Foto do horímetro final</label>
+  <div class="photo" data-target="fimFoto">📷 Toque para tirar a foto</div>
+  <label>Observações (paradas, manutenção, abastecimento...)</label>
+  <textarea id="fimObs"></textarea>
+  <button class="ok full" onclick="encerrar()">■ Encerrar turno</button>
+  <button class="ghost full" onclick="go('ap')">Cancelar</button>
+ </div>
+</section>
+
+<!-- EDITAR -->
+<section class="page hide" id="pg-ed">
+ <div class="card">
+  <h2>Editar apontamento</h2>
+  <div class="row">
+   <div><label>Data</label><input type="date" id="edData"></div>
+   <div><label>Hora início</label><input type="time" id="edHi"></div>
+   <div><label>Hora fim</label><input type="time" id="edHf"></div>
+  </div>
+  <label>Operador</label><select id="edOp"></select>
+  <label>Máquina</label><select id="edMq"></select>
+  <label>Obra / local / atividade</label><input id="edObra">
+  <div class="row">
+   <div><label>Horímetro inicial</label><input type="number" inputmode="decimal" step="0.1" id="edHmi"></div>
+   <div><label>Horímetro final</label><input type="number" inputmode="decimal" step="0.1" id="edHmf"></div>
+  </div>
+  <div class="row">
+   <div><label>Foto inicial</label><div class="photo" data-target="edFotoI">📷 Foto</div></div>
+   <div><label>Foto final</label><div class="photo" data-target="edFotoF">📷 Foto</div></div>
+  </div>
+  <label>Observações</label><textarea id="edObs"></textarea>
+  <button class="pri full" onclick="salvarEdicao()">Salvar alterações</button>
+  <div class="row"><button class="bad full" onclick="excluirAp()">Excluir</button><button class="ghost full" onclick="go(voltarPara)">Voltar</button></div>
+ </div>
+</section>
+
+<!-- RELATÓRIO -->
+<section class="page hide" id="pg-rel">
+ <div class="print-head"><h2>Relatório diário de horas</h2></div>
+ <div class="card noprint">
+  <h2>Relatório diário</h2>
+  <div class="row">
+   <div><label>Data</label><input type="date" id="relData" onchange="renderRel()"></div>
+   <div><label>Máquina</label><select id="relMq" onchange="renderRel()"></select></div>
+  </div>
+  <label>Operador</label><select id="relOp" onchange="renderRel()"></select>
+  <div class="btns" style="margin-top:12px">
+   <button class="pri" onclick="imprimir()">🖨 Imprimir / PDF</button>
+   <button onclick="compartilhar()">📤 Enviar resumo</button>
+   <button class="ghost" onclick="exportCSV()">⬇ Planilha (CSV)</button>
+  </div>
+ </div>
+ <div id="relBody"></div>
+</section>
+
+<!-- CADASTROS -->
+<section class="page hide" id="pg-cad">
+ <div class="card">
+  <h2>Cadastrar máquina</h2>
+  <input type="hidden" id="mqId">
+  <div class="row">
+   <div><label>Código / prefixo</label><input id="mqCod" placeholder="Ex.: ESC-01"></div>
+   <div><label>Placa / série</label><input id="mqPlaca"></div>
+  </div>
+  <label>Tipo / modelo</label><input id="mqDesc" placeholder="Ex.: Escavadeira CAT 320">
+  <div class="row">
+   <div><label>Horímetro atual</label><input type="number" inputmode="decimal" step="0.1" id="mqHm"></div>
+   <div><label>Valor da hora (R$)</label><input type="number" inputmode="decimal" step="0.01" id="mqValor"></div>
+  </div>
+  <div class="row"><button class="pri full" onclick="salvarMq()">Salvar máquina</button><button class="ghost full" onclick="limparMq()">Limpar</button></div>
+  <div class="list" id="listaMq" style="margin-top:10px"></div>
+ </div>
+
+ <div class="card">
+  <h2>Cadastrar operador</h2>
+  <input type="hidden" id="opId">
+  <label>Nome</label><input id="opNome" placeholder="Nome completo">
+  <label>Máquina que opera</label><select id="opMq"></select>
+  <div class="row">
+   <div><label>Telefone</label><input id="opTel" inputmode="tel"></div>
+   <div><label>Função</label><input id="opFun" placeholder="Ex.: Tratorista"></div>
+  </div>
+  <div class="row"><button class="pri full" onclick="salvarOp()">Salvar operador</button><button class="ghost full" onclick="limparOp()">Limpar</button></div>
+  <div class="list" id="listaOp" style="margin-top:10px"></div>
+ </div>
+
+ <div class="card">
+  <h2>Backup dos dados</h2>
+  <p style="font-size:13px;color:var(--mu);margin:0 0 10px">Os dados ficam salvos neste aparelho. Faça backup de vez em quando (inclui as fotos).</p>
+  <div class="btns">
+   <button onclick="backup()">⬇ Salvar backup</button>
+   <button class="ghost" onclick="document.getElementById('fRestore').click()">⬆ Restaurar backup</button>
+   <input type="file" id="fRestore" accept=".json,application/json" class="hide" onchange="restaurar(this)">
+  </div>
+ </div>
+</section>
+</main>
+
+<nav>
+ <button id="nb-ap" class="on" onclick="go('ap')"><span>⏱</span>Apontar</button>
+ <button id="nb-rel" onclick="go('rel')"><span>📋</span>Relatório</button>
+ <button id="nb-cad" onclick="go('cad')"><span>👷</span>Cadastros</button>
+</nav>
+
+<input type="file" id="camInput" accept="image/*" capture="environment" class="hide">
+<div id="viewer" class="hide" onclick="this.classList.add('hide')"><img id="viewerImg"></div>
+<div id="dlg" class="hide" style="position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:40;display:flex;align-items:center;justify-content:center;padding:20px"><div class="card" style="max-width:380px;width:100%"><p id="dlgTx" style="margin:0 0 14px"></p><div class="row"><button class="ghost" id="dlgN">Cancelar</button><button class="pri" id="dlgS">Confirmar</button></div></div></div>
+<div id="toast"></div>
+
+<script>
+/* ======== Armazenamento (IndexedDB, com fallback em memória) ======== */
+const DBN='horasMaquinas', STORES=['operadores','maquinas','apontamentos','fotos'];
+let db=null, mem={operadores:{},maquinas:{},apontamentos:{},fotos:{}};
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open(DBN,1);
+ r.onupgradeneeded=()=>{STORES.forEach(s=>{if(!r.result.objectStoreNames.contains(s))r.result.createObjectStore(s,{keyPath:'id'})})};
+ r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>res();}catch(e){res()}})}
+function tx(s,m){return db.transaction(s,m).objectStore(s)}
+function all(s){if(!db)return Promise.resolve(Object.values(mem[s]));return new Promise((res,rej)=>{const r=tx(s,'readonly').getAll();r.onsuccess=()=>res(r.result);r.onerror=rej})}
+function get(s,id){if(!id)return Promise.resolve(null);if(!db)return Promise.resolve(mem[s][id]||null);return new Promise(res=>{const r=tx(s,'readonly').get(id);r.onsuccess=()=>res(r.result||null);r.onerror=()=>res(null)})}
+function put(s,o){if(!db){mem[s][o.id]=o;return Promise.resolve()}return new Promise((res,rej)=>{const r=tx(s,'readwrite').put(o);r.onsuccess=()=>res();r.onerror=()=>rej(r.error)})}
+function del(s,id){if(!id)return Promise.resolve();if(!db){delete mem[s][id];return Promise.resolve()}return new Promise(res=>{const r=tx(s,'readwrite').delete(id);r.onsuccess=()=>res();r.onerror=()=>res()})}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+/* ======== Util ======== */
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+function hojeISO(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function agoraHM(){const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())}
+function dataBR(iso){if(!iso)return'';const[a,m,d]=iso.split('-');return d+'/'+m+'/'+a}
+function num(v){const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?null:n}
+function fmtH(h){if(h==null||isNaN(h))return'-';return h.toFixed(1).replace('.',',')+' h'}
+function fmtHM(min){if(min==null)return'-';const h=Math.floor(min/60),m=Math.round(min%60);return h+'h'+pad(m)}
+function minutos(hi,hf){if(!hi||!hf)return null;const[a,b]=hi.split(':').map(Number),[c,d]=hf.split(':').map(Number);let x=(c*60+d)-(a*60+b);if(x<0)x+=1440;return x}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+const brl=v=>'R$ '+v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+
+function confirmar(t){return new Promise(r=>{$('dlgTx').textContent=t;$('dlg').classList.remove('hide');
+ const f=v=>{$('dlg').classList.add('hide');r(v)};$('dlgS').onclick=()=>f(true);$('dlgN').onclick=()=>f(false)})}
+/* ======== Fotos ======== */
+const fotosTemp={}; // target -> dataURL (ou id de foto existente)
+let camTarget=null;
+document.querySelectorAll('.photo').forEach(el=>el.addEventListener('click',()=>{camTarget=el.dataset.target;$('camInput').value='';$('camInput').click()}));
+$('camInput').addEventListener('change',async e=>{const f=e.target.files[0];if(!f||!camTarget)return;
+ const alvo=camTarget;try{const url=await comprimir(f);fotosTemp[alvo]=url;mostrarFoto(alvo,url);autoLer(alvo,url)}catch(err){toast('Não foi possível ler a foto')}});
+function comprimir(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=()=>{
+ const M=1280;let w=img.width,h=img.height;if(w>M||h>M){const k=M/Math.max(w,h);w=Math.round(w*k);h=Math.round(h*k)}
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+ // carimbo de data/hora na foto
+ const t=new Date().toLocaleString('pt-BR');x.font=Math.max(14,Math.round(w/40))+'px sans-serif';const tw=x.measureText(t).width;
+ x.fillStyle='rgba(0,0,0,.55)';x.fillRect(w-tw-20,h-Math.round(w/40)-20,tw+20,Math.round(w/40)+20);x.fillStyle='#fff';x.fillText(t,w-tw-10,h-12);
+ res(c.toDataURL('image/jpeg',0.72))};img.onerror=rej;img.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
+function mostrarFoto(target,url){const st=document.getElementById('ocr_'+target);if(st&&!url)st.innerHTML='';const el=document.querySelector('.photo[data-target="'+target+'"]');
+ el.innerHTML=url?'<img src="'+url+'"><small>Toque para trocar a foto</small>':'📷 Toque para tirar a foto'}
+async function salvarFoto(target){const u=fotosTemp[target];if(!u)return null;const id=uid();await put('fotos',{id,data:u});return id}
+async function fotoURL(id){const f=await get('fotos',id);return f?f.data:null}
+function verFoto(url){$('viewerImg').src=url;$('viewer').classList.remove('hide')}
+
+
+/* ======== Leitura automática do horímetro (OCR) ======== */
+const CAMPO={apFotoI:'apHmi',fimFoto:'fimHmf',edFotoI:'edHmi',edFotoF:'edHmf'};
+let fimRef=null; // horímetro inicial do turno sendo encerrado
+function esperado(alvo){if(alvo==='apFotoI'){const m=mq($('apMq').value);return m&&m.hm!=null?m.hm:null}
+ if(alvo==='fimFoto')return fimRef;if(alvo==='edFotoF')return num($('edHmi').value);if(alvo==='edFotoI')return num($('edHmf').value);return null}
+function statusOCR(alvo,html){let el=document.getElementById('ocr_'+alvo);const ph=document.querySelector('.photo[data-target="'+alvo+'"]');
+ if(!el){el=document.createElement('div');el.id='ocr_'+alvo;el.style.cssText='font-size:13px;margin-top:6px';ph.after(el)}el.innerHTML=html}
+function candidatos(txt){const out=[];
+ // corrige letras confundidas só quando estão coladas a dígitos
+ let t=txt.replace(/(?<=\d)[Oo]|[Oo](?=\d)/g,'0').replace(/(?<=\d)[Il|]|[Il|](?=\d)/g,'1').replace(/(?<=\d)[S]|[S](?=\d)/g,'5').replace(/(?<=\d)[B]|[B](?=\d)/g,'8');
+ const re=/\d(?:[ \t.,]?\d)*/g;let m;while((m=re.exec(t))){const r=m[0];const dig=r.replace(/\D/g,'');if(dig.length<2||dig.length>8)continue;
+  const sep=r.match(/^([\d ]+?)\s*[.,]\s*(\d)$/)||r.match(/^(\d{3,})\s+(\d)$/);
+  if(sep)out.push({v:parseFloat(sep[1].replace(/\D/g,'')+'.'+sep[2]),p:3});
+  out.push({v:parseFloat(dig),p:sep?1:2});if(dig.length>=3)out.push({v:parseFloat(dig.slice(0,-1)+'.'+dig.slice(-1)),p:1})}
+ return out}
+function escolher(c,ref){if(!c.length)return null;
+ if(ref!=null){const ok=c.filter(o=>o.v>=ref-0.05&&o.v<=ref+48);if(ok.length)return ok.sort((x,y)=>Math.abs(x.v-ref)-Math.abs(y.v-ref))[0].v}
+ return c.sort((x,y)=>y.p-x.p||String(Math.floor(y.v)).length-String(Math.floor(x.v)).length)[0].v}
+async function ocrTexto(url){
+ if(window.Android&&Android.ocr){return new Promise((res,rej)=>{const id='o'+Date.now();window._ocrCb=window._ocrCb||{};
+  window._ocrCb[id]=(ok,t)=>{delete window._ocrCb[id];ok?res(t):rej(t)};Android.ocr(url.split(',')[1],id);setTimeout(()=>{if(window._ocrCb[id]){delete window._ocrCb[id];rej('tempo')}},20000)})}
+ if(!window.Tesseract){await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}
+ const r=await Tesseract.recognize(await realce(url),'eng',{tessedit_char_whitelist:'0123456789.,'});return r.data.text}
+window.ocrResult=(id,ok,t)=>{window._ocrCb&&window._ocrCb[id]&&window._ocrCb[id](ok,t)};
+function realce(url){return new Promise(res=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');
+ x.filter='grayscale(1) contrast(1.8)';x.drawImage(i,0,0);res(c.toDataURL('image/jpeg',0.9))};i.src=url})}
+async function autoLer(alvo,url){const campo=CAMPO[alvo];if(!campo)return;statusOCR(alvo,'🔎 Lendo o horímetro...');
+ try{const txt=await ocrTexto(url);const v=escolher(candidatos(txt||''),esperado(alvo));
+  if(v==null){statusOCR(alvo,'<span class="warn">Não consegui ler os números. Digite o valor.</span>');return}
+  $(campo).value=v;$(campo).style.background='#fef9c3';setTimeout(()=>$(campo).style.background='',2500);
+  statusOCR(alvo,'✅ Lido: <b>'+String(v).replace('.',',')+'</b> — confira com a foto e corrija se precisar.')}
+ catch(e){statusOCR(alvo,'<span class="warn">Leitura automática indisponível agora. Digite o valor.</span>')}}
+
+/* ======== Navegação ======== */
+let voltarPara='ap';
+function go(p){document.querySelectorAll('.page').forEach(s=>s.classList.add('hide'));$('pg-'+p).classList.remove('hide');
+ ['ap','rel','cad'].forEach(n=>$('nb-'+n).classList.toggle('on',n===p));window.scrollTo(0,0);
+ if(p==='ap')renderAp();if(p==='rel')renderRel();if(p==='cad')renderCad()}
+
+/* ======== Cadastros ======== */
+let OPS=[],MQS=[];
+async function carregarCad(){OPS=(await all('operadores')).sort((a,b)=>a.nome.localeCompare(b.nome));MQS=(await all('maquinas')).sort((a,b)=>a.cod.localeCompare(b.cod));
+ const oo='<option value="">Selecione...</option>'+OPS.filter(o=>o.ativo!==false).map(o=>`<option value="${o.id}">${esc(o.nome)}</option>`).join('');
+ const mm='<option value="">Selecione...</option>'+MQS.filter(m=>m.ativo!==false).map(m=>`<option value="${m.id}">${esc(m.cod)} - ${esc(m.desc)}</option>`).join('');
+ {const v=$('opMq').value;$('opMq').innerHTML='<option value="">Nenhuma (escolher no apontamento)</option>'+MQS.filter(m=>m.ativo!==false).map(m=>`<option value="${m.id}">${esc(m.cod)} - ${esc(m.desc)}</option>`).join('');$('opMq').value=v}
+ ['apOp','edOp'].forEach(i=>{const v=$(i).value;$(i).innerHTML=oo;$(i).value=v});['apMq','edMq'].forEach(i=>{const v=$(i).value;$(i).innerHTML=mm;$(i).value=v});
+ const ro='<option value="">Todos</option>'+OPS.map(o=>`<option value="${o.id}">${esc(o.nome)}</option>`).join('');
+ const rm='<option value="">Todas</option>'+MQS.map(m=>`<option value="${m.id}">${esc(m.cod)}</option>`).join('');
+ {const v=$('relOp').value;$('relOp').innerHTML=ro;$('relOp').value=v}{const v=$('relMq').value;$('relMq').innerHTML=rm;$('relMq').value=v}}
+const opNome=id=>(OPS.find(o=>o.id===id)||{}).nome||'(operador removido)';
+const mq=id=>MQS.find(m=>m.id===id)||{cod:'(máquina removida)',desc:''};
+
+async function salvarOp(){const nome=$('opNome').value.trim();if(!nome)return toast('Informe o nome do operador');
+ const id=$('opId').value||uid();const old=await get('operadores',id)||{};
+ await put('operadores',{...old,id,nome,mq:$('opMq').value,tel:$('opTel').value.trim(),fun:$('opFun').value.trim(),ativo:true});
+ limparOp();toast('Operador salvo');renderCad()}
+function limparOp(){['opId','opNome','opMq','opTel','opFun'].forEach(i=>$(i).value='')}
+async function editOp(id){const o=await get('operadores',id);$('opId').value=o.id;$('opNome').value=o.nome;$('opMq').value=o.mq||'';$('opTel').value=o.tel||'';$('opFun').value=o.fun||'';$('opNome').focus()}
+async function delOp(id){if(!await confirmar('Remover este operador? Os apontamentos antigos continuam no relatório.'))return;const o=await get('operadores',id);o.ativo=false;await put('operadores',o);renderCad()}
+async function reatOp(id){const o=await get('operadores',id);o.ativo=true;await put('operadores',o);renderCad()}
+
+async function salvarMq(){const cod=$('mqCod').value.trim();if(!cod)return toast('Informe o código da máquina');
+ const id=$('mqId').value||uid();const old=await get('maquinas',id)||{};
+ await put('maquinas',{...old,id,cod,placa:$('mqPlaca').value.trim(),desc:$('mqDesc').value.trim(),hm:num($('mqHm').value),valor:num($('mqValor').value),ativo:true});
+ limparMq();toast('Máquina salva');renderCad()}
+function limparMq(){['mqId','mqCod','mqPlaca','mqDesc','mqHm','mqValor'].forEach(i=>$(i).value='')}
+async function editMq(id){const m=await get('maquinas',id);$('mqId').value=m.id;$('mqCod').value=m.cod;$('mqPlaca').value=m.placa||'';$('mqDesc').value=m.desc||'';$('mqHm').value=m.hm??'';$('mqValor').value=m.valor??'';$('mqCod').focus()}
+async function delMq(id){if(!await confirmar('Remover esta máquina? Os apontamentos antigos continuam no relatório.'))return;const m=await get('maquinas',id);m.ativo=false;await put('maquinas',m);renderCad()}
+async function reatMq(id){const m=await get('maquinas',id);m.ativo=true;await put('maquinas',m);renderCad()}
+
+async function renderCad(){await carregarCad();
+ $('listaOp').innerHTML=OPS.length?OPS.map(o=>`<div class="it" style="${o.ativo===false?'opacity:.5':''}"><div class="grow"><b>${esc(o.nome)}</b><small>${esc([o.mq?'Máquina: '+mq(o.mq).cod:'',o.fun,o.tel].filter(Boolean).join(' · '))}${o.ativo===false?' · inativo':''}</small></div>
+ ${o.ativo===false?`<button class="sm ghost" onclick="reatOp('${o.id}')">Reativar</button>`:`<button class="sm ghost" onclick="editOp('${o.id}')">Editar</button><button class="sm bad" onclick="delOp('${o.id}')">✕</button>`}</div>`).join(''):'<div class="empty">Nenhum operador cadastrado</div>';
+ $('listaMq').innerHTML=MQS.length?MQS.map(m=>`<div class="it" style="${m.ativo===false?'opacity:.5':''}"><div class="grow"><b>${esc(m.cod)} — ${esc(m.desc)}</b><small>${esc([m.placa,m.hm!=null?'Horímetro: '+String(m.hm).replace('.',','):'',m.valor?brl(m.valor)+'/h':''].filter(Boolean).join(' · '))}${m.ativo===false?' · inativa':''}</small></div>
+ ${m.ativo===false?`<button class="sm ghost" onclick="reatMq('${m.id}')">Reativar</button>`:`<button class="sm ghost" onclick="editMq('${m.id}')">Editar</button><button class="sm bad" onclick="delMq('${m.id}')">✕</button>`}</div>`).join(''):'<div class="empty">Nenhuma máquina cadastrada</div>'}
+
+/* ======== Apontamentos ======== */
+$('apOp').addEventListener('change',()=>{const o=OPS.find(x=>x.id===$('apOp').value);if(o&&o.mq&&MQS.some(m=>m.id===o.mq&&m.ativo!==false)){$('apMq').value=o.mq;$('apMq').dispatchEvent(new Event('change'))}});
+$('apMq').addEventListener('change',()=>{const m=mq($('apMq').value);if(m&&m.hm!=null&&!$('apHmi').value)$('apHmi').value=m.hm});
+async function iniciar(){const op=$('apOp').value,m=$('apMq').value;
+ if(!OPS.length||!MQS.length){toast('Cadastre operadores e máquinas primeiro');return go('cad')}
+ if(!op)return toast('Selecione o operador');if(!m)return toast('Selecione a máquina');
+ const hmi=num($('apHmi').value);if(hmi==null)return toast('Informe o horímetro inicial');
+ const abertos=(await all('apontamentos')).filter(a=>!a.hf&&a.mq===m);
+ if(abertos.length&&!await confirmar('Esta máquina já tem um turno em andamento. Iniciar outro mesmo assim?'))return;
+ const fotoI=await salvarFoto('apFotoI');
+ await put('apontamentos',{id:uid(),data:$('apData').value||hojeISO(),hi:$('apHi').value||agoraHM(),op,mq:m,obra:$('apObra').value.trim(),hmi,fotoI,criado:Date.now()});
+ $('apHmi').value='';$('apObra').value='';delete fotosTemp.apFotoI;mostrarFoto('apFotoI',null);$('apHi').value=agoraHM();
+ toast('Turno iniciado');renderAp()}
+
+let fimId=null;
+async function abrirFim(id){fimId=id;const a=await get('apontamentos',id);fimRef=a.hmi;
+ $('fimInfo').innerHTML=`<b>${esc(opNome(a.op))}</b> · ${esc(mq(a.mq).cod)}<br>Início ${dataBR(a.data)} às ${a.hi} · Horímetro inicial ${String(a.hmi).replace('.',',')}`;
+ $('fimHf').value=agoraHM();$('fimHmf').value='';$('fimObs').value=a.obs||'';delete fotosTemp.fimFoto;mostrarFoto('fimFoto',null);
+ document.querySelectorAll('.page').forEach(s=>s.classList.add('hide'));$('pg-fim').classList.remove('hide');window.scrollTo(0,0)}
+async function encerrar(){const a=await get('apontamentos',fimId);const hmf=num($('fimHmf').value);
+ if(hmf==null)return toast('Informe o horímetro final');
+ if(hmf<a.hmi&&!await confirmar('O horímetro final é menor que o inicial. Salvar mesmo assim?'))return;
+ if(hmf-a.hmi>24&&!await confirmar('Mais de 24 horas no horímetro. Confere? Salvar mesmo assim?'))return;
+ a.hf=$('fimHf').value||agoraHM();a.hmf=hmf;a.obs=$('fimObs').value.trim();a.fotoF=await salvarFoto('fimFoto');
+ await put('apontamentos',a);const m=await get('maquinas',a.mq);if(m&&(m.hm==null||hmf>m.hm)){m.hm=hmf;await put('maquinas',m)}
+ delete fotosTemp.fimFoto;toast('Turno encerrado');go('ap')}
+
+let edId=null;
+async function abrirEd(id,from){edId=id;voltarPara=from||'ap';await carregarCad();const a=await get('apontamentos',id);
+ $('edData').value=a.data;$('edHi').value=a.hi||'';$('edHf').value=a.hf||'';$('edOp').value=a.op;$('edMq').value=a.mq;$('edObra').value=a.obra||'';
+ $('edHmi').value=a.hmi??'';$('edHmf').value=a.hmf??'';$('edObs').value=a.obs||'';
+ delete fotosTemp.edFotoI;delete fotosTemp.edFotoF;mostrarFoto('edFotoI',await fotoURL(a.fotoI));mostrarFoto('edFotoF',await fotoURL(a.fotoF));
+ document.querySelectorAll('.page').forEach(s=>s.classList.add('hide'));$('pg-ed').classList.remove('hide');window.scrollTo(0,0)}
+async function salvarEdicao(){const a=await get('apontamentos',edId);
+ Object.assign(a,{data:$('edData').value,hi:$('edHi').value,hf:$('edHf').value||undefined,op:$('edOp').value||a.op,mq:$('edMq').value||a.mq,obra:$('edObra').value.trim(),
+  hmi:num($('edHmi').value),hmf:num($('edHmf').value)??undefined,obs:$('edObs').value.trim()});
+ if(fotosTemp.edFotoI){await del('fotos',a.fotoI);a.fotoI=await salvarFoto('edFotoI')}
+ if(fotosTemp.edFotoF){await del('fotos',a.fotoF);a.fotoF=await salvarFoto('edFotoF')}
+ await put('apontamentos',a);toast('Alterações salvas');go(voltarPara)}
+async function excluirAp(){if(!await confirmar('Excluir este apontamento e suas fotos?'))return;const a=await get('apontamentos',edId);
+ await del('fotos',a.fotoI);await del('fotos',a.fotoF);await del('apontamentos',edId);toast('Apontamento excluído');go(voltarPara)}
+
+function linhaAp(a,from){const fim=!!a.hf;const hh=fim&&a.hmf!=null?a.hmf-a.hmi:null;
+ return `<div class="it"><div class="grow"><b>${esc(opNome(a.op))} · ${esc(mq(a.mq).cod)}</b>
+ <small>${dataBR(a.data)} · ${a.hi||''}${fim?' – '+a.hf:''} · Horím. ${String(a.hmi??'').replace('.',',')}${fim?' → '+String(a.hmf??'').replace('.',','):''}${hh!=null?' · <b style="display:inline">'+fmtH(hh)+'</b>':''}${a.obra?'<br>'+esc(a.obra):''}</small></div>
+ ${fim?'<span class="badge b-done">OK</span>':`<button class="sm ok" onclick="abrirFim('${a.id}')">Encerrar</button>`}
+ <button class="sm ghost" onclick="abrirEd('${a.id}','${from}')">✎</button></div>`}
+async function renderAp(){await carregarCad();if(!$('apData').value)$('apData').value=hojeISO();if(!$('apHi').value)$('apHi').value=agoraHM();
+ const L=(await all('apontamentos')).sort((a,b)=>b.criado-a.criado);
+ const ab=L.filter(a=>!a.hf);$('abertos').innerHTML=ab.length?ab.map(a=>linhaAp(a,'ap')).join(''):'<div class="empty">Nenhum turno em andamento</div>';
+ const h=L.filter(a=>a.hf&&a.data===hojeISO());$('hoje').innerHTML=h.length?h.map(a=>linhaAp(a,'ap')).join(''):'<div class="empty">Nenhum turno encerrado hoje</div>'}
+
+/* ======== Relatório ======== */
+let relCache=[];
+async function dadosRel(){await carregarCad();const d=$('relData').value,o=$('relOp').value,m=$('relMq').value;
+ return (await all('apontamentos')).filter(a=>a.data===d&&(!o||a.op===o)&&(!m||a.mq===m)).sort((a,b)=>(a.hi||'').localeCompare(b.hi||''))}
+async function renderRel(){if(!$('relData').value)$('relData').value=hojeISO();const L=await dadosRel();relCache=L;
+ const box=$('relBody');if(!L.length){box.innerHTML='<div class="card"><div class="empty">Sem apontamentos em '+dataBR($('relData').value)+'</div></div>';return}
+ let totH=0,totMin=0,totR=0;const porOp={},porMq={};
+ L.forEach(a=>{const h=a.hmf!=null&&a.hmi!=null?a.hmf-a.hmi:0,mi=minutos(a.hi,a.hf)||0,v=(mq(a.mq).valor||0)*h;totH+=h;totMin+=mi;totR+=v;
+  (porOp[a.op]=porOp[a.op]||{h:0,mi:0,n:0}).h+=h;porOp[a.op].mi+=mi;porOp[a.op].n++;
+  (porMq[a.mq]=porMq[a.mq]||{h:0,mi:0,v:0,ini:Infinity,fim:-Infinity}).h+=h;porMq[a.mq].mi+=mi;porMq[a.mq].v+=v;
+  if(a.hmi!=null)porMq[a.mq].ini=Math.min(porMq[a.mq].ini,a.hmi);if(a.hmf!=null)porMq[a.mq].fim=Math.max(porMq[a.mq].fim,a.hmf)});
+ const abertos=L.filter(a=>!a.hf).length;
+ let html=`<div class="card"><h2>Resumo — ${dataBR($('relData').value)}</h2><div class="kpis">
+  <div class="kpi"><b>${fmtH(totH)}</b><small>Horas (horímetro)</small></div>
+  <div class="kpi"><b>${fmtHM(totMin)}</b><small>Horas (relógio)</small></div>
+  <div class="kpi"><b>${L.length}</b><small>Apontamentos</small></div></div>
+  ${totR?`<p style="margin:10px 0 0;font-size:14px">Valor estimado: <b>${brl(totR)}</b></p>`:''}
+  ${abertos?`<p class="warn">⚠ ${abertos} turno(s) ainda não encerrado(s)</p>`:''}</div>`;
+ html+=`<div class="card"><h2>Por operador</h2><table><tr><th>Operador</th><th class="n">Turnos</th><th class="n">Relógio</th><th class="n">Horímetro</th></tr>
+  ${Object.entries(porOp).map(([k,v])=>`<tr><td>${esc(opNome(k))}</td><td class="n">${v.n}</td><td class="n">${fmtHM(v.mi)}</td><td class="n">${fmtH(v.h)}</td></tr>`).join('')}</table></div>`;
+ html+=`<div class="card"><h2>Por máquina</h2><table><tr><th>Máquina</th><th class="n">Horím. ini → fim</th><th class="n">Horas</th>${totR?'<th class="n">Valor</th>':''}</tr>
+  ${Object.entries(porMq).map(([k,v])=>`<tr><td>${esc(mq(k).cod)}<br><small style="color:var(--mu)">${esc(mq(k).desc)}</small></td><td class="n">${v.ini<Infinity?String(v.ini).replace('.',','):'-'} → ${v.fim>-Infinity?String(v.fim).replace('.',','):'-'}</td><td class="n">${fmtH(v.h)}</td>${totR?`<td class="n">${brl(v.v)}</td>`:''}</tr>`).join('')}</table></div>`;
+ html+='<div class="card"><h2>Detalhamento com fotos do horímetro</h2><div id="relDet"></div></div>';
+ html+=`<div class="card print-head" style="margin-top:30px"><div class="row"><div style="border-top:1px solid #000;padding-top:4px;text-align:center;margin-top:40px">Responsável</div><div style="border-top:1px solid #000;padding-top:4px;text-align:center;margin-top:40px">Encarregado</div></div></div>`;
+ box.innerHTML=html;
+ let det='';for(const a of L){const fi=await fotoURL(a.fotoI),ff=await fotoURL(a.fotoF);const h=a.hmf!=null?a.hmf-a.hmi:null;
+  det+=`<div class="it" style="display:block"><div style="display:flex;gap:8px;align-items:center"><div class="grow"><b>${esc(opNome(a.op))} · ${esc(mq(a.mq).cod)}</b>
+  <small>${a.hi||''} – ${a.hf||'em andamento'} (${fmtHM(minutos(a.hi,a.hf))}) · Horím. ${String(a.hmi??'').replace('.',',')} → ${a.hmf!=null?String(a.hmf).replace('.',','):'-'} = <b style="display:inline">${fmtH(h)}</b>
+  ${a.obra?'<br>'+esc(a.obra):''}${a.obs?'<br>Obs.: '+esc(a.obs):''}</small></div><button class="sm ghost noprint" onclick="abrirEd('${a.id}','rel')">✎</button></div>
+  <div class="thumbs">${fi?`<figure style="margin:0"><img src="${fi}" onclick="verFoto(this.src)"><figcaption style="font-size:11px;color:var(--mu)">Inicial</figcaption></figure>`:'<small style="color:var(--mu)">sem foto inicial</small>'}
+  ${ff?`<figure style="margin:0"><img src="${ff}" onclick="verFoto(this.src)"><figcaption style="font-size:11px;color:var(--mu)">Final</figcaption></figure>`:(a.hf?'<small style="color:var(--mu)">sem foto final</small>':'')}</div></div>`}
+ $('relDet').innerHTML=det}
+
+function textoResumo(){const L=relCache;if(!L.length)return'';let t=`*Relatório de horas — ${dataBR($('relData').value)}*\n\n`;let tot=0;
+ L.forEach(a=>{const h=a.hmf!=null?a.hmf-a.hmi:null;if(h)tot+=h;t+=`• ${opNome(a.op)} | ${mq(a.mq).cod}\n  ${a.hi||''}–${a.hf||'em andamento'} | Horím. ${a.hmi}→${a.hmf??'-'} = ${fmtH(h)}${a.obra?'\n  '+a.obra:''}${a.obs?'\n  Obs: '+a.obs:''}\n`});
+ return t+`\n*Total: ${fmtH(tot)}*`}
+async function compartilhar(){const t=textoResumo();if(!t)return toast('Nada para enviar nesta data');
+ if(window.Android&&Android.shareText)return Android.shareText(t);
+ if(navigator.share){try{await navigator.share({text:t});return}catch(e){}}
+ window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')}
+function imprimir(){if(window.Android&&Android.print)return Android.print();window.print()}
+function baixar(nome,conteudo,tipo){if(window.Android&&Android.saveFile)return Android.saveFile(nome,conteudo,tipo);
+ const b=new Blob([conteudo],{type:tipo});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nome;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function exportCSV(){const L=relCache;if(!L.length)return toast('Nada para exportar nesta data');
+ const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"',n=v=>v==null?'':String(v).replace('.',',');
+ let s='Data;Operador;Máquina;Modelo;Obra;Hora início;Hora fim;Horas relógio;Horímetro inicial;Horímetro final;Horas horímetro;Valor/h;Valor;Observações\n';
+ L.forEach(a=>{const m=mq(a.mq),h=a.hmf!=null?a.hmf-a.hmi:null,mi=minutos(a.hi,a.hf);
+  s+=[c(dataBR(a.data)),c(opNome(a.op)),c(m.cod),c(m.desc),c(a.obra),c(a.hi),c(a.hf),n(mi!=null?+(mi/60).toFixed(2):null),n(a.hmi),n(a.hmf),n(h!=null?+h.toFixed(1):null),n(m.valor),n(h!=null&&m.valor?+(h*m.valor).toFixed(2):null),c(a.obs)].join(';')+'\n'});
+ baixar('relatorio_horas_'+$('relData').value+'.csv','﻿'+s,'text/csv');toast('Planilha gerada')}
+
+/* ======== Backup ======== */
+async function backup(){const o={versao:1,gerado:new Date().toISOString()};for(const s of STORES)o[s]=await all(s);
+ baixar('backup_horas_'+hojeISO()+'.json',JSON.stringify(o),'application/json');toast('Backup gerado')}
+async function restaurar(inp){const f=inp.files[0];if(!f)return;if(!await confirmar('Restaurar o backup? Os registros do arquivo serão adicionados/atualizados neste aparelho.'))return;
+ try{const o=JSON.parse(await f.text());for(const s of STORES)for(const x of (o[s]||[]))await put(s,x);toast('Backup restaurado');renderCad()}catch(e){toast('Arquivo de backup inválido')}inp.value=''}
+
+/* ======== Início ======== */
+(async()=>{await openDB();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+ $('hdrDate').textContent=new Date().toLocaleDateString('pt-BR');$('relData').value=hojeISO();
+ await carregarCad();renderAp();if(!OPS.length&&!MQS.length){toast('Comece cadastrando operadores e máquinas');}})();
+</script>
+</body>
+</html>
