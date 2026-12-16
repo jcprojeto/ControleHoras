@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'br.com.controlehoras'
+    compileSdk 34
+    defaultConfig {
+        applicationId "br.com.controlehoras"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    // Leitura do horímetro por foto (roda no celular, sem internet)
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
+}

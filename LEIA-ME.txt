@@ -1,0 +1,33 @@
+CONTROLE DE HORAS - MÁQUINAS E OPERADORES
+=========================================
+
+O app inteiro está em: app/src/main/assets/index.html
+Os dados (cadastros, apontamentos e fotos) ficam salvos no próprio celular.
+Use "Cadastros > Salvar backup" com frequência.
+
+LEITURA AUTOMÁTICA DO HORÍMETRO
+Ao tirar a foto do horímetro, o app lê os números e preenche o campo sozinho
+(campo fica amarelo). Sempre confira com a foto antes de salvar.
+Dicas: foto de frente, bem perto, só o visor do horímetro, sem reflexo.
+O último dígito (geralmente de cor diferente) é tratado como décimo de hora.
+
+COMO GERAR O APK - OPÇÃO 1: GitHub (sem instalar nada no computador)
+1. Crie uma conta grátis em github.com e um repositório novo (privado).
+2. Clique em "Add file > Upload files" e envie TODO o conteúdo desta pasta
+   (incluindo a pasta oculta .github). Clique em "Commit changes".
+3. Vá na aba "Actions". O processo "Gerar APK" roda sozinho (uns 5 minutos).
+4. Ao terminar (ícone verde), abra o processo e baixe "ControleHoras-apk"
+   no fim da página. Dentro do zip está o app-debug.apk.
+5. Passe o APK para o celular e instale (autorize "instalar apps de fontes
+   desconhecidas" quando o Android pedir).
+
+COMO GERAR O APK - OPÇÃO 2: Android Studio
+1. Instale o Android Studio (developer.android.com/studio).
+2. File > Open > selecione esta pasta "ControleHoras". Aguarde o Gradle sincronizar.
+3. Menu Build > Build App Bundle(s) / APK(s) > Build APK(s).
+4. O APK fica em app/build/outputs/apk/debug/app-debug.apk
+
+PARA ALTERAR O APP
+Edite o arquivo app/src/main/assets/index.html e gere o APK de novo.
+Para atualizar no celular sem perder dados, aumente "versionCode" em
+app/build.gradle (ex.: 1 -> 2) antes de gerar o novo APK.
